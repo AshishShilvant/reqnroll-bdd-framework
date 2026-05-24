@@ -1,0 +1,42 @@
+## Build outputs
+bin/
+obj/
+target/
+out/
+
+## Test outputs
+test-output/
+logs/
+*.trx
+*.coverage
+coverage-report/
+
+## Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.vspx
+*.sap
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## NuGet
+packages/
+*.nupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## Environment-specific config (never commit secrets)
+appsettings.local.json
+appsettings.*.local.json
+*.secret.json

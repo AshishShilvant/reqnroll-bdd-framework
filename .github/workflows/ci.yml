@@ -1,0 +1,82 @@
+name: DSG Automation — CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Reqnroll tag filter (e.g. @smoke, @regression)'
+        required: false
+        default: '@smoke'
+      environment:
+        description: 'Target environment'
+        required: false
+        default: 'CI'
+
+env:
+  DOTNET_VERSION: '8.0.x'
+  TEST_ENVIRONMENT: ${{ github.event.inputs.environment || 'CI' }}
+
+jobs:
+  build-and-test:
+    name: Build & Run BDD Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet packages
+        run: dotnet restore DSG.Automation.sln
+
+      - name: Build solution
+        run: dotnet build DSG.Automation.sln --configuration Release --no-restore
+
+      - name: Run smoke tests
+        if: github.event.inputs.tags == '' || github.event.inputs.tags == '@smoke'
+        run: |
+          dotnet test src/DSG.Automation.Features/DSG.Automation.Features.csproj \
+            --configuration Release \
+            --no-build \
+            --logger "trx;LogFileName=smoke-results.trx" \
+            --filter "Category=smoke" \
+            -- NUnit.DefaultTestNamePattern="{m}{a}"
+        env:
+          TEST_ENVIRONMENT: ${{ env.TEST_ENVIRONMENT }}
+
+      - name: Run full regression suite
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          dotnet test src/DSG.Automation.Features/DSG.Automation.Features.csproj \
+            --configuration Release \
+            --no-build \
+            --logger "trx;LogFileName=regression-results.trx" \
+            -- NUnit.DefaultTestNamePattern="{m}{a}"
+        env:
+          TEST_ENVIRONMENT: ${{ env.TEST_ENVIRONMENT }}
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: |
+            **/*.trx
+            test-output/logs/
+          retention-days: 14
+
+      - name: Upload test output files
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-on-failure-${{ github.run_number }}
+          path: test-output/
+          retention-days: 7
